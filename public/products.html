@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Products · BIMMART Obaile</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<main class="wrap page-top" style="min-height:80vh"><h2>Products catalogue</h2>
+<div class="bar"><input id="q" type="search" placeholder="Search products" aria-label="Search products"></div>
+<div class="bar" id="chips"></div><div class="grid" id="grid"></div></main>
+<script src="js/app.js"></script>
+<script>
+const _u=new URLSearchParams(location.search);let cat=_u.get('category')||'',q=_u.get('q')||'';
+async function load(){
+  const u=new URLSearchParams();if(cat)u.set('category',cat);if(q)u.set('q',q);
+  const ps=await fetch(API+'/api/products?'+u).then(r=>r.json());
+  const g=$('#grid');g.innerHTML='';ps.forEach(p=>g.append(productCard(p)));
+  if(!ps.length)g.innerHTML='<p>Nothing matches. Try a different search or aisle.</p>';
+}
+fetch(API+'/api/categories').then(r=>r.json()).then(cs=>{
+  const el=$('#chips');
+  const draw=()=>{el.innerHTML=`<button class="chip ${cat?'':'on'}" data-c="">All</button>`+cs.map(c=>`<button class="chip ${cat==c.id?'on':''}" data-c="${c.id}">${c.emoji} ${c.name}</button>`).join('');
+    el.querySelectorAll('button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;draw();load()})};draw();});
+$('#q').value=q;let t;$('#q').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{q=e.target.value.trim();load()},250)};
+load().catch(()=>$('#grid').innerHTML='<p>Could not load products. Is the server running?</p>');
+</script></body></html>

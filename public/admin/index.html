@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dashboard · BIMMART Obaile</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+body{background:#eef3fb;display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:#0d2a63;color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+aside button{background:none;border:0;color:#cfe0ff;text-align:left;padding:11px 14px;border-radius:10px;font:600 1rem var(--f-body);cursor:pointer}
+aside button.on,aside button:hover{background:#1b4a9c;color:#fff}
+main{padding:28px;overflow:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:16px 0 26px}
+.stat{background:#fff;border-radius:16px;padding:20px}.stat b{display:block;font:800 2rem var(--f-display);color:var(--red)}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:top}th{background:#f4f8ff}
+td button{padding:6px 12px;font-size:.85rem;margin-right:4px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:50}.modal.on{display:grid}
+.modal form{background:#fff;border-radius:18px;padding:24px;width:min(520px,94%);display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:92vh;overflow:auto}
+.modal .full{grid-column:1/-1}
+@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}}
+</style></head><body>
+<script src="../js/api.js"></script>
+<aside><div class="logo" style="color:#fff;margin-bottom:14px"><i>BIMMART</i> Admin</div>
+<button data-t="dash" class="on">Dashboard</button><button data-t="products">Products</button><button data-t="orders">Orders</button><button data-t="cats">Categories</button><button data-t="msgs">Messages</button><button data-t="acct">Account</button>
+<button id="out" style="margin-top:auto">Log out</button></aside>
+<main id="main"></main>
+<div class="modal" id="modal"><form id="pf"><h3 class="full" id="mt">Product</h3>
+<input name="name" placeholder="Name" required class="full"><input name="price" type="number" step="0.01" placeholder="Price (₦)" required><input name="old_price" type="number" step="0.01" placeholder="Old price (deal)">
+<input name="unit" placeholder="Unit (e.g. 1kg)"><input name="stock" type="number" placeholder="Stock" required><select name="category_id" id="catsel"></select><input name="emoji" placeholder="Emoji">
+<label class="full">Photo <input name="image" type="file" accept="image/*"></label>
+<label><input type="checkbox" name="featured" style="width:auto"> Show in deals</label><label><input type="checkbox" name="activechk" checked style="width:auto"> Visible</label>
+<button class="btn">Save</button><button type="button" class="btn alt" id="cancel">Cancel</button></form></div>
+<script>
+const T=localStorage.getItem('bim_admin');if(!T)location='login.html';
+const $=s=>document.querySelector(s),naira=n=>'₦'+Number(n).toLocaleString('en-NG');
+async function api(p,o={}){o.headers={...(o.headers||{}),Authorization:'Bearer '+T};if(o.body&&!(o.body instanceof FormData)){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
+  const r=await fetch(API+'/api/admin'+p,o);if(r.status===401){localStorage.removeItem('bim_admin');location='login.html'}const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+let cats=[],editId=null;
+const views={
+ async dash(){const s=await api('/stats');return `<h2>Dashboard</h2><div class="stats">
+  <div class="stat"><b>${s.orders}</b>Orders</div><div class="stat"><b>${s.newOrders||0}</b>New orders</div><div class="stat"><b>${naira(s.revenue)}</b>Revenue</div>
+  <div class="stat"><b>${s.unread||0}</b>Unread messages</div><div class="stat"><b>${s.products}</b>Products</div><div class="stat"><b>${s.lowStock||0}</b>Low stock</div></div>
+  <h3>Recent orders</h3><table><tr><th>#</th><th>Customer</th><th>Total</th><th>Status</th></tr>${s.recent.map(o=>`<tr><td>${o.id}</td><td>${o.customer_name}</td><td>${naira(o.total)}</td><td>${o.status}</td></tr>`).join('')||'<tr><td colspan=4>No orders yet.</td></tr>'}</table>
+  <h3 style="margin-top:22px">Low stock</h3><table>${s.low.map(p=>`<tr><td>${p.name}</td><td>${p.stock} left</td></tr>`).join('')||'<tr><td>All stocked up.</td></tr>'}</table>`},
+ async products(){const ps=await api('/products');window._ps=ps;return `<h2>Products</h2><button class="btn" onclick="openP()">Add product</button><br><br>
+  <table><tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>${ps.map(p=>`<tr style="${p.active?'':'opacity:.45'}"><td>${p.image_url?`<img src="${API}${p.image_url}" width=40>`:p.emoji}</td><td>${p.name}<br><small>${p.unit}</small></td><td>${p.category||'-'}</td><td>${naira(p.price)}</td><td>${p.stock}</td>
+  <td><button class="btn" onclick="openP(${p.id})">Edit</button><button class="btn alt" onclick="delP(${p.id})">Hide</button></td></tr>`).join('')}</table>`},
+ async orders(){const os=await api('/orders');return `<h2>Orders</h2><table><tr><th>#</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th></tr>${os.map(o=>`<tr><td>${o.id}<br><small>${new Date(o.created_at).toLocaleString()}</small></td>
+  <td>${o.customer_name}<br><small>${o.phone}<br>${o.method}${o.address?': '+o.address:''}</small></td><td>${o.items.map(i=>i.qty+'× '+i.name).join('<br>')}</td><td>${naira(o.total)}</td>
+  <td><select onchange="setS(${o.id},this.value)">${['new','processing','ready','completed','cancelled'].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')||'<tr><td colspan=5>No orders yet.</td></tr>'}</table>`},
+ async msgs(){const m=await api('/messages');return `<h2>Messages</h2><table><tr><th>From</th><th>Message</th><th></th></tr>${m.map(x=>`<tr style="${x.is_read?'opacity:.55':''}"><td>${x.name}<br><small>${x.contact}<br>${new Date(x.created_at).toLocaleString()}</small></td><td>${x.message}</td>
+  <td><button class="btn" onclick="readM(${x.id})">Mark read</button><button class="btn alt" onclick="delM(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan=3>No messages yet.</td></tr>'}</table>`},
+ async acct(){return `<h2>Account</h2><form class="panel" style="max-width:380px" onsubmit="chgPw(event)"><h3>Change password</h3><input name="current" type="password" placeholder="Current password" required><input name="next" type="password" placeholder="New password (8+ characters)" minlength="8" required><button class="btn">Update password</button></form>`},
+ async cats(){cats=await api('/categories');return `<h2>Categories</h2><form onsubmit="addC(event)" class="bar"><input name="emoji" placeholder="Emoji" style="max-width:90px"><input name="name" placeholder="New category" required><button class="btn">Add</button></form>
+  <table>${cats.map(c=>`<tr><td>${c.emoji} ${c.name}</td><td><button class="btn alt" onclick="delC(${c.id})">Delete</button></td></tr>`).join('')}</table>`}
+};
+async function show(t){document.querySelectorAll('aside button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
+  try{$('#main').innerHTML=await views[t]()}catch(e){$('#main').innerHTML='<p>'+e.message+'</p>'}window._t=t}
+document.querySelectorAll('aside button[data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
+$('#out').onclick=()=>{localStorage.removeItem('bim_admin');location='login.html'};
+async function openP(id){cats=await api('/categories');$('#catsel').innerHTML=cats.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  const f=$('#pf');f.reset();editId=id||null;const p=id?window._ps.find(x=>x.id==id):null;$('#mt').textContent=p?'Edit product':'Add product';
+  if(p){['name','price','old_price','unit','stock','category_id','emoji'].forEach(k=>f[k].value=p[k]??'');f.featured.checked=!!p.featured;f.activechk.checked=!!p.active}
+  $('#modal').classList.add('on')}
+$('#cancel').onclick=()=>$('#modal').classList.remove('on');
+$('#pf').onsubmit=async e=>{e.preventDefault();const f=e.target,d=new FormData();
+  ['name','price','old_price','unit','stock','category_id','emoji'].forEach(k=>d.append(k,f[k].value));d.append('featured',f.featured.checked?1:'');d.append('active',f.activechk.checked?1:0);
+  if(f.image.files[0])d.append('image',f.image.files[0]);
+  try{await api(editId?'/products/'+editId:'/products',{method:editId?'PUT':'POST',body:d});$('#modal').classList.remove('on');show('products')}catch(x){alert(x.message)}};
+const delP=async id=>{if(confirm('Hide this product from the shop?')){await api('/products/'+id,{method:'DELETE'});show('products')}};
+const setS=(id,status)=>api('/orders/'+id,{method:'PUT',body:{status}});
+const readM=async id=>{await api('/messages/'+id,{method:'PUT'});show('msgs')};
+const delM=async id=>{if(confirm('Delete this message?')){await api('/messages/'+id,{method:'DELETE'});show('msgs')}};
+const chgPw=async e=>{e.preventDefault();try{await api('/password',{method:'POST',body:Object.fromEntries(new FormData(e.target))});alert('Password updated.');e.target.reset()}catch(x){alert(x.message)}};
+const addC=async e=>{e.preventDefault();try{await api('/categories',{method:'POST',body:Object.fromEntries(new FormData(e.target))});show('cats')}catch(x){alert(x.message)}};
+const delC=async id=>{if(confirm('Delete this category? Its products stay but become uncategorised.')){await api('/categories/'+id,{method:'DELETE'});show('cats')}};
+show('dash');
+</script></body></html>

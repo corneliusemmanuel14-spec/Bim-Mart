@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIMMART Obaile, Akure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"></head><body>
+
+<div id="intro">
+  <div class="orbit"><div class="ring"><div class="it" style="--i:0"><div class="u"><div class="s" title="Red oil"><svg viewBox="0 0 48 64" width="100%" height="100%" aria-label="Red oil"><rect x="18" y="2" width="12" height="9" rx="2" fill="#7a1010"/><path d="M16 12h16l5 11v32a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7V23z" fill="#d8232a"/><rect x="14" y="30" width="20" height="17" rx="3" fill="#fff"/><text x="24" y="42" font-size="9" font-weight="800" text-anchor="middle" fill="#d8232a" font-family="Arial">OIL</text></svg></div></div></div><div class="it" style="--i:1"><div class="u"><div class="s" title="Bread">🍞</div></div></div><div class="it" style="--i:2"><div class="u"><div class="s" title="Butter">🧈</div></div></div><div class="it" style="--i:3"><div class="u"><div class="s" title="Eggs">🥚</div></div></div><div class="it" style="--i:4"><div class="u"><div class="s" title="Milk">🥛</div></div></div><div class="it" style="--i:5"><div class="u"><div class="s" title="Rice">🍚</div></div></div><div class="it" style="--i:6"><div class="u"><div class="s" title="Tomatoes">🍅</div></div></div><div class="it" style="--i:7"><div class="u"><div class="s" title="Juice">🧃</div></div></div></div>
+    <div class="welcome"><small>Welcome to</small><b>BIMMART</b><span>Obaile, Akure</span></div></div>
+  <button id="skip">Skip intro</button><div id="bar"></div></div>
+
+<main>
+<div class="hero" id="home">
+  <div id="slides"></div>
+  <div class="hero-t"><h1>Everything your home needs, under one roof.</h1>
+    <p>Fresh produce, pantry staples and household brands at honest prices, right here in Obaile.</p>
+    <a class="btn" href="products.html">Shop now</a> <a class="btn alt" href="store-locator.html">Find the store</a></div>
+  <div class="dots" id="dots"></div>
+</div>
+
+<section><div class="wrap"><h2>Shop by aisle</h2><p class="sub">Pick an aisle to see what is on the shelves today.</p><div class="cats" id="cats"></div></div></section>
+
+<section style="background:#f2f7ff"><div class="wrap"><h2>This week's deals</h2><p class="sub">Prices cut on everyday items. Stock is limited.</p><div class="grid" id="deals"></div>
+  <p style="margin-top:22px"><a class="btn" href="promotions.html">See all promotions</a></p></div></section>
+
+<section><div class="wrap"><h2>More from BIMMART</h2><p class="sub">Explore the rest of the store.</p>
+  <div class="tiles">
+   <a class="tile" href="about.html"><b>🏬</b><h3>About us</h3><p>Who we are and how we keep prices low.</p></a>
+   <a class="tile" href="rewards.html"><b>🎁</b><h3>BIMMART Rewards</h3><p>Earn points on every shop.</p></a>
+   <a class="tile" href="recipes.html"><b>🍲</b><h3>Recipes</h3><p>Meals built from what we stock.</p></a>
+   <a class="tile" href="media.html"><b>📷</b><h3>Media</h3><p>Photos from the store.</p></a>
+   <a class="tile" href="delivery.html"><b>🚚</b><h3>Delivery</h3><p>Groceries brought to your door.</p></a>
+   <a class="tile" href="careers.html"><b>💼</b><h3>Careers</h3><p>Join the team.</p></a>
+  </div></div></section>
+</main>
+
+<script src="js/app.js"></script>
+<script>
+/* ---------- 8-second intro: 8 everyday items circle "Welcome to BIMMART" ---------- */
+(function(){
+  const intro=$('#intro');
+  if(sessionStorage.getItem('bim_intro')){intro.remove();return}
+  document.body.style.overflow='hidden';
+  function end(){intro.classList.add('done');document.body.style.overflow='';sessionStorage.setItem('bim_intro',1);setTimeout(()=>intro.remove(),1000)}
+  const to=setTimeout(end,8000);$('#skip').onclick=()=>{clearTimeout(to);end()};
+})();
+
+/* ---------- hero slider ---------- */
+const SLIDES=['images/bim-store-clean.jpg','images/bim-store-front.jpg','images/bim-store-sign.jpg']; // add more photos here
+const sl=$('#slides'),dots=$('#dots');
+SLIDES.forEach((s,i)=>{sl.insertAdjacentHTML('beforeend',`<div class="slide${i?'':' on'}"><img src="${s}" alt="BIMMART Obaile store"></div>`);
+  dots.insertAdjacentHTML('beforeend',`<button class="${i?'':'on'}" aria-label="Slide ${i+1}"></button>`)});
+let cur=0;const go=n=>{cur=n%SLIDES.length;[...sl.children].forEach((e,i)=>e.classList.toggle('on',i==cur));[...dots.children].forEach((e,i)=>e.classList.toggle('on',i==cur))};
+[...dots.children].forEach((b,i)=>b.onclick=()=>go(i));setInterval(()=>go(cur+1),5500);
+
+/* ---------- data from the API ---------- */
+fetch(API+'/api/categories').then(r=>r.json()).then(cs=>{
+  $('#cats').innerHTML=cs.map(c=>`<a class="cat" href="products.html?category=${c.id}"><b>${c.emoji}</b>${c.name}</a>`).join('')}).catch(()=>{});
+fetch(API+'/api/products?featured=1').then(r=>r.json()).then(ps=>{
+  const g=$('#deals');ps.slice(0,8).forEach(p=>g.append(productCard(p)));
+  if(!ps.length)g.innerHTML='<p>No deals right now. Check back soon.</p>'}).catch(()=>$('#deals').innerHTML='<p>Start the server and database to see products.</p>');
+</script></body></html>

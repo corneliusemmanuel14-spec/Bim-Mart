@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cart · BIMMART Obaile</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<main class="wrap page-top" style="min-height:80vh"><h2>Your cart</h2><div id="root"></div></main>
+<script src="js/app.js"></script>
+<script>
+function render(){
+  const c=cart.get(),root=$('#root');
+  if(!c.length){root.innerHTML='<p class="sub">Your cart is empty.</p><a class="btn" href="products.html">Start shopping</a>';return}
+  const total=c.reduce((s,i)=>s+i.price*i.qty,0);
+  root.innerHTML=`<div class="cartbox"><div>${c.map((i,k)=>`<div class="line"><div class="e">${i.emoji||'🛒'}</div>
+    <div><b>${i.name}</b><br><small>${i.unit||''} · ${naira(i.price)}</small></div>
+    <div class="qty"><button data-k="${k}" data-d="-1" aria-label="Less">−</button><b>${i.qty}</b><button data-k="${k}" data-d="1" aria-label="More">+</button></div></div>`).join('')}</div>
+  <form class="panel" id="f"><h3>Checkout · ${naira(total)}</h3>
+    <input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone number" required inputmode="tel">
+    <select name="method"><option value="delivery">Delivery</option><option value="pickup">Pick up at the store</option></select>
+    <input name="address" placeholder="Delivery address"><textarea name="note" rows="2" placeholder="Note (optional)"></textarea>
+    <button class="btn">Place order</button><small id="err" style="color:#c0392b"></small><small>Pay on delivery or at pickup.</small></form></div>`;
+  root.querySelectorAll('.qty button').forEach(b=>b.onclick=()=>{const c=cart.get(),i=c[b.dataset.k];i.qty+=+b.dataset.d;if(i.qty<1)c.splice(b.dataset.k,1);cart.save(c);render()});
+  $('#f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    const r=await fetch(API+'/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d,items:cart.get()})});
+    const j=await r.json();if(!r.ok){$('#err').textContent=j.error;return}
+    cart.save([]);root.innerHTML=`<div class="panel"><h3>Order #${j.orderId} received 🎉</h3><p>Total ${naira(j.total)}. We will call you on your phone to confirm.</p><a class="btn" href="index.html">Back to home</a></div>`};
+}
+render();
+</script></body></html>
